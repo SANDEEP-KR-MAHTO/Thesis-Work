@@ -1,0 +1,55 @@
+import numpy as np
+from scipy import sparse
+
+
+def random_walk_step(W, steps=2):
+
+    degrees = W.sum(axis=1).A1
+    degrees[degrees == 0] = 1
+
+    D_inv = sparse.diags(1.0 / degrees)
+
+    P = D_inv @ W
+
+    walk = P.copy()
+    total = walk.copy()
+
+    for _ in range(2, steps + 1):
+
+        walk = walk @ P
+        total += walk
+
+    return total
+
+
+def hybrid_randomwalk_weighted(graph_list, steps=2):
+
+    V = len(graph_list)
+    N = graph_list[0].shape[0]
+
+    rw_graphs = []
+    weights = []
+
+    # Step 1: Random walk propagation
+    for W in graph_list:
+
+        W_rw = random_walk_step(W, steps)
+
+        rw_graphs.append(W_rw)
+
+        weight = np.sqrt(W_rw.multiply(W_rw).sum())
+
+        weights.append(weight)
+
+    weights = np.array(weights)
+
+    weights = weights / weights.sum()
+
+    # Step 2: Weighted fusion
+    S = sparse.csr_matrix((N, N))
+
+    for v in range(V):
+
+        S += weights[v] * rw_graphs[v]
+
+    return S
